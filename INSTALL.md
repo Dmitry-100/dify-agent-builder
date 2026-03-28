@@ -85,24 +85,19 @@ docker compose ps
 
 ### Шаг 6: Подключение LLM провайдера
 
-Dify нужен хотя бы один LLM провайдер. Перейди в **Settings → Model Providers** и добавь один из:
+Dify нужен хотя бы один LLM. Подробная инструкция: **[MODELS.md](MODELS.md)**
 
-**Вариант A: OpenAI-совместимый API (рекомендуется для начала)**
-- Provider: OpenAI API-compatible
-- API Base URL: URL твоего провайдера
-- API Key: ключ провайдера
-- Модель: название модели
+Кратко — два основных варианта:
 
-**Вариант B: Google Gemini (бесплатный tier)**
+**Вариант A: Google Gemini API (почти бесплатно, рекомендуется для старта)**
 1. Получи API ключ: https://aistudio.google.com/apikey
-2. В Dify: Settings → Model Providers → Google → Add
-3. Введи API Key
-4. Модель: `gemini-2.5-flash-lite` (рекомендуется для workflow)
+2. В Dify: Settings → Model Providers → Google → Setup → введи API Key
+3. Модель: `gemini-2.5-flash-lite` — 1500 бесплатных запросов/день
 
-**Вариант C: Локальная модель через Ollama**
+**Вариант B: Ollama (полностью локально)**
 1. Установи [Ollama](https://ollama.com/)
-2. Скачай модель: `ollama pull qwen3:32b`
-3. В Dify: Settings → Model Providers → Ollama → Add
+2. `ollama pull qwen3:8b` (нужно 8 GB VRAM)
+3. В Dify: Settings → Model Providers → Ollama → Add Model
 4. Base URL: `http://host.docker.internal:11434` (macOS/Windows) или `http://172.17.0.1:11434` (Linux)
 
 ### Шаг 7: Проверка
@@ -337,6 +332,12 @@ docker compose logs worker
 ### Где документация Dify?
 - Официальная: https://docs.dify.ai/
 - GitHub: https://github.com/langgenius/dify
+
+---
+
+## Следующие шаги
+
+- **[MODELS.md](MODELS.md)** — подробно про Gemini API (бесплатный tier), Ollama (локальные модели), миграцию в корпоративный контур с Qwen и перенастройку RAG
 
 ---
 

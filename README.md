@@ -25,7 +25,8 @@ Claude Code skill для создания production-ready Dify workflow аге�
 
 ## Быстрый старт
 
-Подробная инструкция по установке Dify и скилла: **[INSTALL.md](INSTALL.md)**
+- Установка Dify, Claude Code и скилла: **[INSTALL.md](INSTALL.md)**
+- Подключение моделей (Gemini / Ollama) и миграция в корп. контур: **[MODELS.md](MODELS.md)**
 
 ### Если Dify уже установлен
 
@@ -64,7 +65,8 @@ Claude Code skill для создания production-ready Dify workflow аге�
 dify-agent-builder/
 ├── SKILL.md                        # Основной файл скилла
 ├── README.md                       # Этот файл
-├── INSTALL.md                      # Подробная инструкция по установке
+├── INSTALL.md                      # Установка Dify + Claude Code + скилла
+├── MODELS.md                       # Подключение моделей и миграция в корп. контур
 │
 ├── references/                     # Справочная документация
 │   ├── node_types.md              # 26+ типов нод с полями и примерами
