@@ -1,14 +1,32 @@
 # Conversation Variables — Управление состоянием
 
+## ⚠️ КРИТИЧНО: ID = UUID в Dify 1.13.x
+
+В Dify 1.13.x `id` должен быть UUID, а не строковое имя!
+
+```python
+import uuid
+var_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f'agent.{var_name}'))
+```
+
 ## Формат объявления
 
 ```yaml
+# Dify 1.13.x (текущий):
 conversation_variables:
-- id: variable_name
-  name: variable_name        # Совпадает с id
+- id: 'a5ac6ca4-a47f-5ff6-b2d5-8c565acbf0e1'  # UUID!
+  name: variable_name                            # Строковое имя
   value_type: string          # string | number | array[string] | object
   description: "Описание"
-  default: ""                 # Значение по умолчанию
+  value: ""                   # Значение по умолчанию (не default!)
+
+# Dify ≤1.12 (устаревший):
+conversation_variables:
+- id: variable_name           # id = name
+  name: variable_name
+  value_type: string
+  description: "Описание"
+  default: ""
 ```
 
 ## Группировка (обязательно)
@@ -52,6 +70,11 @@ conversation_variables:
 ## Правило именования
 
 ```
+# Dify 1.13.x:
+id = UUID (для БД)
+name = строковое имя = имя в Assigner = имя в Mustache
+
+# Dify ≤1.12:
 id = name = имя в Variable Assigner = имя в Mustache
 ```
 

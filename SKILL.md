@@ -5,7 +5,9 @@ description: Create production-ready Dify workflow agents using battle-tested pa
 
 # Dify Agent Builder
 
-Создание production-ready Dify workflow агентов с проверенными паттернами из реальных проектов (PreMortem Risk Agent v3.6, PDP-Agent v1.4).
+Создание production-ready Dify workflow агентов с проверенными паттернами из реальных проектов (PreMortem Risk Agent v3.6, PDP-Agent v3.10, Incident Investigation Agent v1.0).
+
+**Протестировано на:** Dify 1.13.3 (DSL 0.6.0). Если используется Dify 1.12.x и ниже — см. секцию "Миграция DSL".
 
 ## Dify Architecture Overview
 
@@ -114,9 +116,15 @@ python3 scripts/generate_id.py 5  # Сгенерировать 5 уникаль�
 Ключевые ограничения:
 - `yaml.dump()` — работает с осторожностью (проверять формат промптов и model config)
 - **НЕ** использовать Variable Aggregator — баг в Dify
-- Variable Assigner **v2** format — см. [references/variable-assigner-v2.md](references/variable-assigner-v2.md)
+- **Assigner нода** — тип `assigner` (НЕ `variable-assigner`), формат `items` с `operation: "over-write"` — см. [references/variable-assigner-v2.md](references/variable-assigner-v2.md)
 - Answer template — single-line string с `\n`
 - **model config**: `completion_params.temperature` ВНУТРИ `model`, не рядом!
+- **Conversation Variable ID** — должен быть UUID, не строковое имя! Генерировать: `uuid.uuid5(uuid.NAMESPACE_DNS, name)`
+- **IF-ELSE формат** — Dify 1.13.x: `cases` с вложенными `conditions` (не top-level `conditions`)
+- **Числовое сравнение** — оператор `=` (не `is`, который для строк)
+- **START vars в chatflow** — НЕ доступны через `{{#start.xxx#}}`! Копировать в conversation через Assigner
+- **Пустые массивы в промптах** — Gemini plugin крашится на `[]`. Использовать строки вместо массивов для переменных, которые могут быть пустыми
+- **Code node outputs** — обязательно `children: null` в каждом output
 - **Console API**: см. [references/dify-console-api.md](references/dify-console-api.md)
 - **Knowledge Base (RAG)**: см. [references/knowledge-base-workflow.md](references/knowledge-base-workflow.md)
 
@@ -206,6 +214,14 @@ app:
 | 3+ маршрута в IF-ELSE | Каскад IF-ELSE (бинарные условия) — см. pdp-agent-ifelse-routing |
 | Answer пуст при ветвлении | Конкатенация `{{#llm1.text#}}{{#llm2.text#}}` — неисполненные ноды = пустая строка |
 | curl с кириллицей = `%` | Записать JSON в temp-файл, передать через `--data-binary @file` |
+| **Dify 1.13.x: `e.slice is not a function`** | IF-ELSE формат `cases` вместо top-level `conditions` |
+| **Dify 1.13.x: `invalid input syntax for type uuid`** | Conv var `id` должен быть UUID, не строковое имя |
+| **Dify 1.13.x: `Variable #start.xxx# not found`** | В chatflow START vars не доступны в промптах → копировать через Assigner в conversation |
+| **Dify 1.13.x: `Invalid actual value type: string or boolean`** | Числовое сравнение: оператор `=` вместо `is` |
+| **Dify 1.13.x: `Invalid input value` в Assigner** | Нельзя записать строку в array[string] → использовать строковый тип или `append` |
+| **Dify 1.13.x: `NoneType is not iterable`** | Gemini plugin крашится на пустых массивах `[]` в промптах → использовать строки |
+| **Dify 1.13.x: `DocumentDocType` validation** | После обновления: `UPDATE documents SET doc_type='others' WHERE doc_type IS NULL OR doc_type=''` |
+| **Dify 1.12.x: `/tags` endpoint 500** | Баг fastopenapi + flask_orjson → обновить до 1.13.x |
 
 ## Reference Files
 
@@ -225,6 +241,9 @@ app:
 - [references/conversation-variables.md](references/conversation-variables.md) — Conversation Variables
 - [references/variable-assigner-v2.md](references/variable-assigner-v2.md) — Variable Assigner v2
 - [references/notes-and-suggested-questions.md](references/notes-and-suggested-questions.md) — Notes и Suggested Questions
+
+**Миграция и совместимость:**
+- [references/dify-1.13-migration.md](references/dify-1.13-migration.md) — **Чек-лист миграции DSL на Dify 1.13.x** (9 breaking changes, SQL фиксы, генератор)
 
 **API и Knowledge Base:**
 - [references/dify-console-api.md](references/dify-console-api.md) — Console API: auth, import, publish, multi-turn test
@@ -246,7 +265,8 @@ app:
 
 **Примеры из реальных проектов:**
 - PreMortem v3.6 в `01_Projects/PreMortem/`
-- PDP-Agent v1.4 (chatflow, 9 веток QC, IF-ELSE каскад, 4 KB) в `01_Projects/PDP-Agent-Dify/`
+- PDP-Agent v3.10 (chatflow, 11 веток QC, IF-ELSE каскад, 7 KB) в `04_Archive/PDP-Agent-Dify/`
+- **Incident Investigation Agent v1.0** (chatflow, итеративный «5 Почему», Bow-Tie, Dify 1.13.x) в `01_Projects/Incident-Investigation-Agent/`
 - [examples/premortem-architecture.md](examples/premortem-architecture.md) — Архитектура PreMortem (итеративный)
 - [examples/premortem-prompt-example.md](examples/premortem-prompt-example.md) — 8-секционный промпт
 - [examples/premortem-parser-example.py](examples/premortem-parser-example.py) — Defensive parser

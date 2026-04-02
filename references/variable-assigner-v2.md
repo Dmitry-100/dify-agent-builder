@@ -1,19 +1,69 @@
-# Variable Assigner v2 — Критический формат
+# Variable Assigner — Формат для Dify 1.13.x
 
 ## Зачем нужен
 
-Variable Assigner сохраняет output Code Parser'а в conversation variables.
+Assigner сохраняет output Code Parser'а в conversation variables.
 Без этого данные теряются между узлами.
 
-## Формат v2 (обязательный)
+## ⚠️ КРИТИЧНО: Dify 1.13.x vs старые версии
+
+| Аспект | Dify ≤1.12 | Dify 1.13.x+ |
+|--------|-----------|-------------|
+| Тип ноды | `variable-assigner` | **`assigner`** |
+| Формат данных | `variables` с `variable_selector/value_selector` | **`items`** с `operation/input_type` |
+| Conv var ID | Строковое имя | **UUID** |
+
+## Формат Dify 1.13.x (текущий, рекомендуемый)
+
+```yaml
+- id: save_classification
+  type: custom
+  data:
+    type: assigner          # НЕ variable-assigner!
+    title: Save Classification
+    version: '2'            # Строка, не число!
+    items:
+    - variable_selector:
+      - conversation
+      - incident_category
+      value:
+      - code_parser_node_id
+      - incident_category
+      input_type: variable
+      operation: over-write
+      write_mode: over-write
+    - variable_selector:
+      - conversation
+      - risk_level
+      value:
+      - code_parser_node_id
+      - risk_level
+      input_type: variable
+      operation: over-write
+      write_mode: over-write
+```
+
+## Edge type
+
+В edges используйте `assigner` (не `variable-assigner`):
+```yaml
+- source: code_node
+  sourceHandle: source
+  target: assigner_node
+  data:
+    sourceType: code
+    targetType: assigner    # НЕ variable-assigner!
+```
+
+## Формат Dify ≤1.12 (устаревший)
 
 ```yaml
 - id: assigner_xyz
-  type: variable-assigner
+  type: custom
   data:
-    version: '2'  # КРИТИЧНО! Без этого — crash
-    title: Save Risk Assessment
-    output_type: string  # или number, array[string], object
+    type: variable-assigner
+    version: '2'
+    output_type: string
     variables:
     - variable_selector:
       - conversation
@@ -23,77 +73,72 @@ Variable Assigner сохраняет output Code Parser'а в conversation varia
       - output_field_name
 ```
 
-## Типы output_type
-
-| Тип | Пример |
-|-----|--------|
-| `string` | `primary_risk`, `failure_scenario` |
-| `number` | `risk_severity`, `probability_score` |
-| `array[string]` | `key_failure_points`, `preventive_actions` |
-| `object` | Сложные структуры (редко) |
-
-## Пример: несколько переменных в одном Assigner
-
-```yaml
-- id: save_risk_vars
-  type: variable-assigner
-  data:
-    version: '2'
-    title: Save Risk Variables
-    output_type: string
-    variables:
-    - variable_selector:
-      - conversation
-      - primary_risk
-      value_selector:
-      - risk_parser_node
-      - primary_risk
-    - variable_selector:
-      - conversation
-      - risk_category
-      value_selector:
-      - risk_parser_node
-      - risk_category
-    - variable_selector:
-      - conversation
-      - risk_severity
-      value_selector:
-      - risk_parser_node
-      - risk_severity
-```
-
 ## Частые ошибки
 
 | Ошибка | Результат |
 |--------|-----------|
+| Тип `variable-assigner` в Dify 1.13.x | Frontend crash `e.slice is not a function` |
 | Нет `version: '2'` | Frontend crash при импорте |
 | `version: 2` (число) | Может не распознаться |
-| Неправильный `value_selector` | Пустые переменные |
-| Несоответствие `output_type` | Ошибка типов в Dify |
+| Неправильный `value` selector | Пустые переменные |
+| Строка → array[string] через over-write | `Invalid input value` → использовать строковый тип |
 | **KB variable как string** | "Invalid input value []" — KR возвращает array! |
+| Conv var ID = строка (не UUID) | `invalid input syntax for type uuid` при запуске |
 
-## КРИТИЧНО: Knowledge Retrieval output
+## КРИТИЧНО: Conversation Variable ID
 
-**Knowledge Retrieval возвращает `result` как `array[object]`** (массив chunks), НЕ string!
+**Dify 1.13.x требует UUID для conversation variable `id`!**
 
-При сохранении KR result в conversation variable:
+```python
+import uuid
+# Генерация детерминистического UUID из имени
+var_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f'agent-name.{var_name}'))
+```
+
 ```yaml
-# ПРАВИЛЬНО:
-- name: retrieved_data
-  value_type: array[object]  # НЕ string!
-  value: []                   # НЕ ''!
-
-# НЕПРАВИЛЬНО (вызовет "Invalid input value []"):
-- name: retrieved_data
+conversation_variables:
+- id: 'a5ac6ca4-a47f-5ff6-b2d5-8c565acbf0e1'  # UUID!
+  name: incident_date                            # Строковое имя
   value_type: string
   value: ''
 ```
 
-## Правило
+## КРИТИЧНО: START variables в Chatflow
+
+**В chatflow (advanced-chat) START input variables НЕ доступны через `{{#start.xxx#}}`!**
+
+Решение: добавить Assigner-ноду после START, которая копирует input → conversation:
+
+```yaml
+# Нода Save Inputs
+type: assigner
+items:
+- variable_selector: [conversation, incident_description]
+  value: [START_NODE_ID, incident_description]
+  input_type: variable
+  operation: over-write
+  write_mode: over-write
+```
+
+Затем в промптах использовать `{{#conversation.incident_description#}}` вместо `{{#start.incident_description#}}`.
+
+## КРИТИЧНО: Массивы и Gemini plugin
+
+**Gemini plugin крашится на пустых массивах `[]` в Mustache-шаблонах!**
+
+Ошибка: `'NoneType' object is not iterable`
+
+Решение: переменные, которые могут быть пустыми (hypotheses, why_chain), делать строками:
+```python
+# В парсере: join массив в строку
+hypotheses_str = "\n".join(f"- {h}" for h in hyp_list) if hyp_list else "Нет данных"
+```
+
+## Правило именования
 
 ```
-Code Parser output field name == Variable Assigner value_selector[-1]
-                              == Conversation variable id
+Code Parser output field name == Assigner value[-1]
+                              == Conversation variable name
 ```
 
-Имена должны совпадать на всех трёх уровнях.
+Имена должны совпадать на всех трёх уровнях. `id` — UUID, но `name` — строковое имя.
